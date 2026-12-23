@@ -1,17 +1,17 @@
-export default function errorHandler(err, _req, res, _next) {
-  const statusCode =
-    Number(err.statusCode ?? err.status) ||
-    (res.statusCode >= 400 ? res.statusCode : 500);
-  const message = statusCode === 500 ? "Internal server error" : err.message;
+export default function errorHandler(err, _req, res, next) {
+  const statusCode = Number(err.statusCode ?? err.status) || 500;
+  const message = statusCode >= 500 ? "Internal server error" : err.message;
 
-  if (statusCode === 500) {
+  if (statusCode >= 500) {
     console.error(err);
+  }
+
+  if (res.headersSent) {
+    return next(err);
   }
 
   res.status(statusCode).json({
     success: false,
-    error: {
-      message
-    }
+    message
   });
 }

@@ -1,4 +1,6 @@
-export default function notFound(req, res, next) {
-  res.status(404);
-  next(new Error(`Route not found: ${req.method} ${req.originalUrl}`));
+export default function notFound(_req, res) {
+  res.status(404).json({
+    success: false,
+    message: "API route not found"
+  });
 }
