@@ -1,0 +1,60 @@
+erDiagram
+    USER {
+        ObjectId _id PK
+        string name
+        string email UK
+        string password "select: false (bcrypt)"
+        string role "admin | responder"
+        boolean isActive
+        number tokenVersion "select: false"
+        ObjectId[] teamIds FK "ref Team"
+    }
+
+    TEAM {
+        ObjectId _id PK
+        string name UK
+        string description
+        ObjectId[] members FK "ref User"
+        boolean isActive
+    }
+
+    INCIDENT {
+        ObjectId _id PK
+        string title
+        string description
+        string priority "low | medium | high | critical"
+        string status "open | acknowledged | in_progress | resolved | closed"
+        ObjectId reporter FK "ref User"
+        ObjectId assignedTeam FK "ref Team (nullable)"
+        ObjectId assignedResponder FK "ref User (nullable)"
+        Comment[] comments "Embedded subdocuments"
+        Activity[] activities "Embedded subdocuments"
+    }
+
+    COMMENT {
+        ObjectId _id
+        ObjectId author FK "ref User"
+        string content
+        date createdAt
+        date updatedAt
+    }
+
+    ACTIVITY {
+        ObjectId _id
+        ObjectId incident FK "ref Incident"
+        ObjectId actor FK "ref User"
+        string action
+        string description
+        mixed metadata "from, to, fromName, toName"
+        date createdAt
+        date updatedAt
+    }
+
+    USER }o--o{ TEAM : "members / teamIds (ObjectId refs)"
+    USER ||--o{ INCIDENT : "reports (reporter ObjectId)"
+    USER ||--o{ INCIDENT : "assignedResponder (ObjectId)"
+    TEAM ||--o{ INCIDENT : "assignedTeam (ObjectId)"
+    INCIDENT *--o{ COMMENT : "embeds (subdocuments)"
+    INCIDENT *--o{ ACTIVITY : "embeds (subdocuments)"
+    USER ||--o{ COMMENT : "author (ObjectId)"
+    USER ||--o{ ACTIVITY : "actor (ObjectId)"

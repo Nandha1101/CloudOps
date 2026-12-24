@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" font-family="Segoe UI, Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+    </marker>
+    <marker id="embed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+  <rect width="1120" height="460" rx="16" fill="#020617" />
+  <text x="32" y="38" fill="#22d3ee" font-size="13" font-weight="700" letter-spacing="2">CLOUDOPS · MONGODB ENTITY RELATIONSHIP DIAGRAM</text>
+
+  <!-- USER -->
+  <rect x="32" y="72" width="250" height="220" rx="10" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+  <rect x="32" y="72" width="250" height="34" rx="10" fill="#083344" />
+  <text x="157" y="94" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="700">USER (Collection)</text>
+  <text x="48" y="128" fill="#f8fafc" font-size="12">_id : ObjectId (PK)</text>
+  <text x="48" y="150" fill="#cbd5e1" font-size="12">name : String</text>
+  <text x="48" y="172" fill="#cbd5e1" font-size="12">email : String (Unique)</text>
+  <text x="48" y="194" fill="#94a3b8" font-size="12">password : String (select: false)</text>
+  <text x="48" y="216" fill="#cbd5e1" font-size="12">role : "admin" | "responder"</text>
+  <text x="48" y="238" fill="#cbd5e1" font-size="12">isActive : Boolean</text>
+  <text x="48" y="260" fill="#94a3b8" font-size="12">tokenVersion : Number (select: false)</text>
+  <text x="48" y="282" fill="#67e8f9" font-size="12">teamIds : ObjectId[] (ref Team)</text>
+
+  <!-- TEAM -->
+  <rect x="32" y="324" width="250" height="114" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <rect x="32" y="324" width="250" height="32" rx="10" fill="#1e293b" />
+  <text x="157" y="345" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">TEAM (Collection)</text>
+  <text x="48" y="376" fill="#f8fafc" font-size="12">_id : ObjectId (PK)</text>
+  <text x="48" y="396" fill="#cbd5e1" font-size="12">name : String (Unique) · description</text>
+  <text x="48" y="416" fill="#67e8f9" font-size="12">members : ObjectId[] (ref User)</text>
+  <text x="48" y="434" fill="#cbd5e1" font-size="12">isActive : Boolean</text>
+
+  <!-- INCIDENT -->
+  <rect x="405" y="72" width="310" height="270" rx="10" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5" />
+  <rect x="405" y="72" width="310" height="34" rx="10" fill="#083344" />
+  <text x="560" y="94" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="700">INCIDENT (Collection)</text>
+  <text x="421" y="128" fill="#f8fafc" font-size="12">_id : ObjectId (PK)</text>
+  <text x="421" y="150" fill="#cbd5e1" font-size="12">title : String · description : String</text>
+  <text x="421" y="172" fill="#cbd5e1" font-size="12">priority : low | medium | high | critical</text>
+  <text x="421" y="194" fill="#cbd5e1" font-size="12">status : open | ack | in_progress | resolved | closed</text>
+  <text x="421" y="218" fill="#67e8f9" font-size="12">reporter : ObjectId (ref User)</text>
+  <text x="421" y="240" fill="#67e8f9" font-size="12">assignedTeam : ObjectId (ref Team, nullable)</text>
+  <text x="421" y="262" fill="#67e8f9" font-size="12">assignedResponder : ObjectId (ref User, nullable)</text>
+  <text x="421" y="290" fill="#34d399" font-size="12">comments : Comment[] (Embedded)</text>
+  <text x="421" y="312" fill="#34d399" font-size="12">activities : Activity[] (Embedded)</text>
+
+  <!-- COMMENT (Embedded) -->
+  <rect x="815" y="72" width="273" height="145" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <rect x="815" y="72" width="273" height="32" rx="10" fill="#064e3b" />
+  <text x="951" y="93" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="700">COMMENT (Embedded Subdoc)</text>
+  <text x="831" y="124" fill="#f8fafc" font-size="12">_id : ObjectId</text>
+  <text x="831" y="146" fill="#67e8f9" font-size="12">author : ObjectId (ref User)</text>
+  <text x="831" y="168" fill="#cbd5e1" font-size="12">content : String</text>
+  <text x="831" y="190" fill="#94a3b8" font-size="12">createdAt, updatedAt : Date</text>
+
+  <!-- ACTIVITY (Embedded) -->
+  <rect x="815" y="248" width="273" height="190" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <rect x="815" y="248" width="273" height="32" rx="10" fill="#064e3b" />
+  <text x="951" y="269" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="700">ACTIVITY (Embedded Subdoc)</text>
+  <text x="831" y="300" fill="#f8fafc" font-size="12">_id : ObjectId · incident : ObjectId</text>
+  <text x="831" y="322" fill="#67e8f9" font-size="12">actor : ObjectId (ref User)</text>
+  <text x="831" y="344" fill="#cbd5e1" font-size="12">action : String (enum)</text>
+  <text x="831" y="366" fill="#cbd5e1" font-size="12">description : String</text>
+  <text x="831" y="388" fill="#94a3b8" font-size="12">metadata : Mixed (from, to, names)</text>
+  <text x="831" y="410" fill="#94a3b8" font-size="12">createdAt, updatedAt : Date</text>
+
+  <!-- Legend -->
+  <rect x="405" y="372" width="310" height="66" rx="8" fill="#0f172a" stroke="#1e293b" />
+  <line x1="425" y1="394" x2="465" y2="394" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)" />
+  <text x="475" y="398" fill="#cbd5e1" font-size="12">ObjectId Reference (populated)</text>
+  <line x1="425" y1="418" x2="465" y2="418" stroke="#34d399" stroke-width="2" marker-end="url(#embed)" />
+  <text x="475" y="422" fill="#cbd5e1" font-size="12">Embedded Subdocument Array</text>
+
+  <!-- Relationships -->
+  <line x1="157" y1="292" x2="157" y2="322" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="282" y1="215" x2="403" y2="215" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="282" y1="372" x2="403" y2="242" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="715" y1="286" x2="813" y2="145" stroke="#34d399" stroke-width="1.8" marker-end="url(#embed)" />
+  <line x1="715" y1="308" x2="813" y2="338" stroke="#34d399" stroke-width="1.8" marker-end="url(#embed)" />
+</svg>

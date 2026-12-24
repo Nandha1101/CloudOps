@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 400" width="1120" height="400" font-family="Segoe UI, Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+    </marker>
+  </defs>
+  <rect width="1120" height="400" rx="16" fill="#020617" />
+  <text x="32" y="38" fill="#22d3ee" font-size="13" font-weight="700" letter-spacing="2">CLOUDOPS · INCIDENT LIFECYCLE &amp; ASSIGNMENT WORKFLOW</text>
+
+  <!-- Creation & Assignment -->
+  <rect x="32" y="72" width="230" height="74" rx="10" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+  <text x="147" y="98" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="600">1. Admin Creates Incident</text>
+  <text x="147" y="117" text-anchor="middle" fill="#94a3b8" font-size="11">POST /api/incidents (status: open)</text>
+  <text x="147" y="133" text-anchor="middle" fill="#cbd5e1" font-size="11">Audit: incident_created</text>
+
+  <rect x="302" y="72" width="245" height="74" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="424" y="98" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">2. Team Assignment</text>
+  <text x="424" y="117" text-anchor="middle" fill="#94a3b8" font-size="11">Must be active Team</text>
+  <text x="424" y="133" text-anchor="middle" fill="#cbd5e1" font-size="11">Team assigned: &lt;Team Name&gt;</text>
+
+  <rect x="587" y="72" width="265" height="74" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="719" y="98" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">3. Responder Assignment</text>
+  <text x="719" y="117" text-anchor="middle" fill="#94a3b8" font-size="11">Active member of assigned team</text>
+  <text x="719" y="133" text-anchor="middle" fill="#cbd5e1" font-size="11">Responder assigned: &lt;Name&gt;</text>
+
+  <!-- Status Transitions -->
+  <rect x="32" y="182" width="1056" height="96" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />
+  <text x="52" y="206" fill="#22d3ee" font-size="11" font-weight="700" letter-spacing="1.2">STATUS TRANSITIONS (ADMIN OR ASSIGNED RESPONDER · PATCH /api/incidents/:id/status)</text>
+
+  <rect x="52" y="222" width="160" height="40" rx="8" fill="#1e293b" stroke="#475569" />
+  <text x="132" y="247" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="600">open</text>
+
+  <rect x="262" y="222" width="160" height="40" rx="8" fill="#0c4a6e" stroke="#38bdf8" />
+  <text x="342" y="247" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="600">acknowledged</text>
+
+  <rect x="472" y="222" width="160" height="40" rx="8" fill="#2e1065" stroke="#a78bfa" />
+  <text x="552" y="247" text-anchor="middle" fill="#c4b5fd" font-size="13" font-weight="600">in_progress</text>
+
+  <rect x="682" y="222" width="160" height="40" rx="8" fill="#064e3b" stroke="#34d399" />
+  <text x="762" y="247" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="600">resolved</text>
+
+  <rect x="892" y="222" width="160" height="40" rx="8" fill="#1e293b" stroke="#475569" />
+  <text x="972" y="247" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">closed</text>
+
+  <!-- Comments & Activity -->
+  <rect x="32" y="304" width="490" height="68" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="277" y="330" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Comments (POST /api/incidents/:id/comments)</text>
+  <text x="277" y="350" text-anchor="middle" fill="#94a3b8" font-size="11">Admin or assigned responder · Logs comment_added</text>
+
+  <rect x="558" y="304" width="530" height="68" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <text x="823" y="330" text-anchor="middle" fill="#34d399" font-size="13" font-weight="600">Embedded Activity History (Chronological Audit Log)</text>
+  <text x="823" y="350" text-anchor="middle" fill="#94a3b8" font-size="11">actor · action · description (with names) · metadata (from, to, fromName, toName)</text>
+
+  <!-- Arrows -->
+  <line x1="262" y1="109" x2="300" y2="109" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="547" y1="109" x2="585" y2="109" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="212" y1="242" x2="260" y2="242" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="422" y1="242" x2="470" y2="242" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="632" y1="242" x2="680" y2="242" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="842" y1="242" x2="890" y2="242" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="522" y1="338" x2="556" y2="338" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="762" y1="278" x2="762" y2="302" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+</svg>

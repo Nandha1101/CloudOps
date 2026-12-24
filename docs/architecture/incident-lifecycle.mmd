@@ -1,0 +1,14 @@
+flowchart TD
+    Create["Admin: POST /api/incidents\n(Creates incident in 'open' status)\nLogs: incident_created"] --> AssignTeam["Optional/Subsequent Assignment\nTeam assigned: &lt;Team Name&gt;\nLogs: team_assigned / team_reassigned / team_unassigned"]
+    AssignTeam --> AssignResp["Responder Assignment (Active member of assigned team)\nResponder assigned: &lt;Responder Name&gt;\nLogs: responder_assigned / responder_reassigned / responder_unassigned"]
+
+    subgraph Lifecycle["Status Transitions (PATCH /api/incidents/:id/status or PATCH /api/incidents/:id)"]
+        Open["open"] --> Ack["acknowledged"]
+        Ack --> InProg["in_progress"]
+        InProg --> Resolved["resolved"]
+        Resolved --> Closed["closed"]
+    end
+
+    AssignResp --> Open
+    Lifecycle -->|"Logs: status_changed"| Audit["Embedded Activity History\n(chronological, stores actor, action, description, metadata)"]
+    Comments["Admin or Assigned Responder:\nPOST /api/incidents/:id/comments\nLogs: comment_added"] --> Audit

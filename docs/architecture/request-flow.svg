@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" font-family="Segoe UI, Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+    </marker>
+  </defs>
+  <rect width="1120" height="420" rx="16" fill="#020617" />
+  <text x="32" y="38" fill="#22d3ee" font-size="13" font-weight="700" letter-spacing="2">CLOUDOPS · BACKEND REQUEST &amp; ERROR FLOW</text>
+
+  <!-- Main horizontal pipeline -->
+  <rect x="32" y="88" width="135" height="68" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="99" y="118" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Client Request</text>
+  <text x="99" y="138" text-anchor="middle" fill="#94a3b8" font-size="11">apiRequest (/api/*)</text>
+
+  <rect x="202" y="88" width="145" height="68" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="274" y="118" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Express Router</text>
+  <text x="274" y="138" text-anchor="middle" fill="#94a3b8" font-size="11">cors + express.json</text>
+
+  <rect x="382" y="88" width="160" height="68" rx="10" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+  <text x="462" y="116" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="600">authenticate</text>
+  <text x="462" y="136" text-anchor="middle" fill="#94a3b8" font-size="11">JWT + isActive + tokenVer</text>
+
+  <rect x="577" y="88" width="140" height="68" rx="10" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+  <text x="647" y="116" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="600">adminOnly</text>
+  <text x="647" y="136" text-anchor="middle" fill="#94a3b8" font-size="11">Role check (403)</text>
+
+  <rect x="752" y="88" width="145" height="68" rx="10" fill="#0f172a" stroke="#0891b2" stroke-width="1.5" />
+  <text x="824" y="116" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="600">validate (Zod)</text>
+  <text x="824" y="136" text-anchor="middle" fill="#94a3b8" font-size="11">body / params / query</text>
+
+  <rect x="932" y="88" width="156" height="68" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="1010" y="116" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Controller</text>
+  <text x="1010" y="136" text-anchor="middle" fill="#94a3b8" font-size="11">asyncHandler wrapper</text>
+
+  <!-- Second row: Service -> MongoDB -> Response / Error -->
+  <rect x="932" y="210" width="156" height="68" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="1010" y="238" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Service Layer</text>
+  <text x="1010" y="258" text-anchor="middle" fill="#94a3b8" font-size="11">Domain &amp; RBAC rules</text>
+
+  <rect x="752" y="210" width="145" height="68" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <text x="824" y="238" text-anchor="middle" fill="#34d399" font-size="13" font-weight="600">MongoDB</text>
+  <text x="824" y="258" text-anchor="middle" fill="#94a3b8" font-size="11">Mongoose queries</text>
+
+  <rect x="932" y="320" width="156" height="64" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <text x="1010" y="346" text-anchor="middle" fill="#34d399" font-size="13" font-weight="600">JSON Response</text>
+  <text x="1010" y="366" text-anchor="middle" fill="#94a3b8" font-size="11">{ success: true, data }</text>
+
+  <rect x="382" y="314" width="335" height="70" rx="10" fill="#0f172a" stroke="#fb7185" stroke-width="1.5" />
+  <text x="549" y="342" text-anchor="middle" fill="#fda4af" font-size="13" font-weight="600">errorHandler Middleware</text>
+  <text x="549" y="362" text-anchor="middle" fill="#94a3b8" font-size="11">400 Zod · 401/403 Auth · 404/409 · 500 redacted</text>
+
+  <rect x="202" y="210" width="145" height="64" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+  <text x="274" y="236" text-anchor="middle" fill="#fcd34d" font-size="13" font-weight="600">loginRateLimit</text>
+  <text x="274" y="256" text-anchor="middle" fill="#94a3b8" font-size="11">10 req / 15m (429)</text>
+
+  <!-- Main flow arrows -->
+  <line x1="167" y1="122" x2="200" y2="122" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="347" y1="122" x2="380" y2="122" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="542" y1="122" x2="575" y2="122" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="717" y1="122" x2="750" y2="122" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="897" y1="122" x2="930" y2="122" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="1010" y1="156" x2="1010" y2="208" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="932" y1="244" x2="899" y2="244" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="1010" y1="278" x2="1010" y2="318" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  <!-- Rate limit & error arrows -->
+  <line x1="274" y1="156" x2="274" y2="208" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrow)" />
+  <line x1="462" y1="156" x2="462" y2="312" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-rose)" />
+  <line x1="647" y1="156" x2="647" y2="312" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-rose)" />
+  <line x1="824" y1="156" x2="690" y2="312" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-rose)" />
+</svg>

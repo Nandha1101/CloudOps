@@ -1,0 +1,31 @@
+flowchart LR
+    Admin["Admin User"] --> ReactApp
+    Responder["Responder User"] --> ReactApp
+
+    subgraph Client["React 19 + Vite 6 Frontend"]
+        ReactApp["App Router & ProtectedRoute"]
+        AuthCtx["AuthContext (In-Memory JWT)"]
+        ApiHelper["apiRequest (fetch + cloudops:api-write)"]
+        Views["LoginPage, DashboardPage, DashboardStats, IncidentsSection, TeamsSection, UsersSection"]
+        ReactApp --> AuthCtx
+        ReactApp --> Views
+        Views --> ApiHelper
+    end
+
+    ApiHelper -->|"HTTP/JSON (/api/* + Bearer JWT)"| ExpressApp
+
+    subgraph Server["Node.js / Express 4 Backend"]
+        ExpressApp["app.js (CORS + express.json)"]
+        Middleware["authenticate, adminOnly, loginRateLimit, validate (Zod), errorHandler"]
+        subgraph Modules["Feature Modules"]
+            AuthMod["auth (login, me, logout)"]
+            UserMod["users (responder CRUD & status)"]
+            TeamMod["teams (CRUD, status, members)"]
+            IncidentMod["incidents (CRUD, status, comments, activities)"]
+            DashMod["dashboard (role-scoped stats)"]
+            HealthMod["health (GET /api/health)"]
+        end
+        ExpressApp --> Middleware --> Modules
+    end
+
+    Modules -->|"Mongoose 9"| MongoDB[("MongoDB\n(users, teams, incidents)")]

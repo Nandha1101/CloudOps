@@ -1,0 +1,19 @@
+flowchart TD
+    Req["Client Request (apiRequest)"] --> App["Express App (cors + express.json)"]
+    App --> Route{"Route Match (/api/*)"}
+    Route -->|"No match"| NotFound["notFound Middleware (404)"]
+    Route -->|"POST /api/auth/login"| RateLimit["loginRateLimit (10 attempts / 15m)"]
+    Route -->|"Protected route"| Auth["authenticate (Verify HS256 JWT, User.isActive, tokenVersion)"]
+    RateLimit --> Validate
+    Auth -->|"401 Unauthorized"| ErrHandler
+    Auth --> RoleCheck{"adminOnly Required?"}
+    RoleCheck -->|"Non-admin (403)"| ErrHandler
+    RoleCheck -->|"Authorized"| Validate["validate (Zod body / params / query)"]
+    Validate -->|"ZodError (400)"| ErrHandler
+    Validate --> Controller["Controller (asyncHandler)"]
+    Controller --> Service["Service Layer (Domain & Assignment Rules)"]
+    Service --> DB[("MongoDB via Mongoose")]
+    DB --> Service
+    Service -->|"AppError / Mongoose Error"| ErrHandler["errorHandler ({ success: false, message })"]
+    NotFound --> ErrHandler
+    Service -->|"Success"| Res["JSON Response ({ success: true, data })"]

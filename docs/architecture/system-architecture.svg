@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520" font-family="Segoe UI, Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+    </marker>
+  </defs>
+  <rect width="1120" height="520" rx="16" fill="#020617" />
+  <text x="32" y="38" fill="#22d3ee" font-size="13" font-weight="700" letter-spacing="2">CLOUDOPS · HIGH-LEVEL SYSTEM ARCHITECTURE</text>
+
+  <!-- Users -->
+  <rect x="32" y="130" width="140" height="64" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="102" y="158" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="600">Admin User</text>
+  <text x="102" y="178" text-anchor="middle" fill="#94a3b8" font-size="11">Full Workspace</text>
+
+  <rect x="32" y="270" width="140" height="64" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="102" y="298" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="600">Responder User</text>
+  <text x="102" y="318" text-anchor="middle" fill="#94a3b8" font-size="11">Scoped Access</text>
+
+  <!-- Frontend -->
+  <rect x="220" y="72" width="250" height="376" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />
+  <text x="240" y="102" fill="#22d3ee" font-size="12" font-weight="700" letter-spacing="1.2">REACT 19 + VITE 6 CLIENT</text>
+
+  <rect x="240" y="120" width="210" height="58" rx="8" fill="#020617" stroke="#334155" />
+  <text x="345" y="145" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">App Router &amp; ProtectedRoute</text>
+  <text x="345" y="164" text-anchor="middle" fill="#94a3b8" font-size="11">/login · / (Dashboard)</text>
+
+  <rect x="240" y="196" width="210" height="58" rx="8" fill="#020617" stroke="#334155" />
+  <text x="345" y="221" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">AuthContext</text>
+  <text x="345" y="240" text-anchor="middle" fill="#94a3b8" font-size="11">In-Memory JWT Session</text>
+
+  <rect x="240" y="272" width="210" height="72" rx="8" fill="#020617" stroke="#334155" />
+  <text x="345" y="297" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Feature Views</text>
+  <text x="345" y="316" text-anchor="middle" fill="#94a3b8" font-size="11">DashboardStats · Incidents</text>
+  <text x="345" y="332" text-anchor="middle" fill="#94a3b8" font-size="11">Teams · Users</text>
+
+  <rect x="240" y="362" width="210" height="64" rx="8" fill="#020617" stroke="#0891b2" />
+  <text x="345" y="388" text-anchor="middle" fill="#67e8f9" font-size="13" font-weight="600">apiRequest Helper</text>
+  <text x="345" y="408" text-anchor="middle" fill="#94a3b8" font-size="11">fetch + cloudops:api-write</text>
+
+  <!-- Backend -->
+  <rect x="545" y="72" width="335" height="376" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />
+  <text x="565" y="102" fill="#22d3ee" font-size="12" font-weight="700" letter-spacing="1.2">NODE.JS / EXPRESS 4 API</text>
+
+  <rect x="565" y="120" width="295" height="64" rx="8" fill="#020617" stroke="#334155" />
+  <text x="712" y="145" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Shared Middleware</text>
+  <text x="712" y="165" text-anchor="middle" fill="#94a3b8" font-size="11">cors · authenticate · adminOnly · validate · errorHandler</text>
+
+  <rect x="565" y="204" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="635" y="228" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">auth</text>
+  <text x="635" y="245" text-anchor="middle" fill="#94a3b8" font-size="11">login · me · logout</text>
+
+  <rect x="720" y="204" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="790" y="228" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">users</text>
+  <text x="790" y="245" text-anchor="middle" fill="#94a3b8" font-size="11">responders &amp; status</text>
+
+  <rect x="565" y="274" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="635" y="298" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">teams</text>
+  <text x="635" y="315" text-anchor="middle" fill="#94a3b8" font-size="11">CRUD &amp; members</text>
+
+  <rect x="720" y="274" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="790" y="298" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">incidents</text>
+  <text x="790" y="315" text-anchor="middle" fill="#94a3b8" font-size="11">CRUD · status · audit</text>
+
+  <rect x="565" y="344" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="635" y="368" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">dashboard</text>
+  <text x="635" y="385" text-anchor="middle" fill="#94a3b8" font-size="11">role-scoped stats</text>
+
+  <rect x="720" y="344" width="140" height="54" rx="8" fill="#020617" stroke="#334155" />
+  <text x="790" y="368" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">health</text>
+  <text x="790" y="385" text-anchor="middle" fill="#94a3b8" font-size="11">GET /api/health</text>
+
+  <!-- MongoDB -->
+  <rect x="945" y="160" width="145" height="200" rx="14" fill="#0f172a" stroke="#10b981" stroke-width="1.5" />
+  <text x="1017" y="196" text-anchor="middle" fill="#34d399" font-size="14" font-weight="700">MongoDB</text>
+  <text x="1017" y="216" text-anchor="middle" fill="#94a3b8" font-size="11">Mongoose 9 ODM</text>
+  <rect x="965" y="236" width="105" height="30" rx="6" fill="#020617" stroke="#334155" />
+  <text x="1017" y="255" text-anchor="middle" fill="#e2e8f0" font-size="12">users</text>
+  <rect x="965" y="276" width="105" height="30" rx="6" fill="#020617" stroke="#334155" />
+  <text x="1017" y="295" text-anchor="middle" fill="#e2e8f0" font-size="12">teams</text>
+  <rect x="965" y="316" width="105" height="30" rx="6" fill="#020617" stroke="#334155" />
+  <text x="1017" y="335" text-anchor="middle" fill="#e2e8f0" font-size="12">incidents</text>
+
+  <!-- Arrows -->
+  <line x1="172" y1="162" x2="218" y2="162" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="172" y1="302" x2="218" y2="302" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="450" y1="394" x2="543" y2="152" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+  <text x="506" y="268" text-anchor="middle" fill="#67e8f9" font-size="11" transform="rotate(-68 506 268)">HTTP/JSON + Bearer JWT</text>
+  <line x1="880" y1="260" x2="943" y2="260" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrow)" />
+</svg>
