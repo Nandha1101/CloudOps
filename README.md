@@ -277,8 +277,8 @@ erDiagram
     USER ||--o{ INCIDENT : "reports (reporter ObjectId)"
     USER ||--o{ INCIDENT : "assignedResponder (ObjectId)"
     TEAM ||--o{ INCIDENT : "assignedTeam (ObjectId)"
-    INCIDENT *--o{ COMMENT : "embeds (subdocuments)"
-    INCIDENT *--o{ ACTIVITY : "embeds (subdocuments)"
+    INCIDENT ||--o{ COMMENT : "embeds (subdocuments)"
+    INCIDENT ||--o{ ACTIVITY : "embeds (subdocuments)"
     USER ||--o{ COMMENT : "author (ObjectId)"
     USER ||--o{ ACTIVITY : "actor (ObjectId)"
 ```
