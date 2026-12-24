@@ -1,5 +1,13 @@
-import "dotenv/config";
+import { config } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+
+export const environmentFilePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../.env"
+);
+config({ path: environmentFilePath });
 
 const envSchema = z.object({
   NODE_ENV: z.string().optional(),

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { dirname, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -17,6 +19,7 @@ let jwt;
 let admin;
 let responder;
 let env;
+let environmentFilePath;
 let parseEnvironment;
 let connectDatabase;
 
@@ -28,7 +31,7 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri("cloudops-auth-test");
 
-  [{ default: app }, { default: User }, { default: Team }, { default: Incident }, { default: mongoose }, { default: jwt }, { default: env }, { default: connectDatabase }, { parseEnvironment }] =
+  [{ default: app }, { default: User }, { default: Team }, { default: Incident }, { default: mongoose }, { default: jwt }, { default: env, environmentFilePath }, { default: connectDatabase }, { parseEnvironment }] =
     await Promise.all([
       import("../../app.js"),
       import("../../modules/users/user.model.js"),
@@ -110,6 +113,14 @@ function getErrorResponse(error, nodeEnv) {
   }
   return response;
 }
+
+test("server environment file path is anchored to the config module", () => {
+  const expectedPath = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../.env"
+  );
+  assert.equal(environmentFilePath, expectedPath);
+});
 
 test("admin login succeeds and omits the password hash", async () => {
   const response = await login("ADMIN@example.com", "admin-password-123");
