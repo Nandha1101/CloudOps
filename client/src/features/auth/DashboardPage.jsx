@@ -27,32 +27,65 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-6 text-slate-100 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-6xl">
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl shadow-slate-950/50 sm:p-8">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            Incident Management
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            CloudOps is ready.
-          </h1>
-          <p className="mt-5 text-lg leading-8 text-slate-300">
-            Signed in as <span className="font-semibold text-white">{user.name}</span>
-            {" "}({user.role}).
-          </p>
-          {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+      <div className="mx-auto w-full max-w-7xl">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">CloudOps · Incident Management</p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Operations dashboard</h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Signed in as <span className="font-medium text-slate-200">{user.name}</span>
+              {" "}· <span className="capitalize">{user.role}</span>
+            </p>
+          </div>
           <button
-            className="mt-6 rounded-lg border border-slate-600 px-4 py-2 font-medium text-slate-100 transition hover:border-cyan-400 hover:text-cyan-300 disabled:opacity-60"
+            className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-cyan-400 hover:text-cyan-300 disabled:opacity-60"
             disabled={isLoggingOut}
             onClick={handleLogout}
             type="button"
           >
             {isLoggingOut ? "Signing out..." : "Sign out"}
           </button>
-        </section>
-        <DashboardStats role={user.role} />
-        <TeamsSection role={user.role} />
-        <IncidentsSection role={user.role} />
-        <UsersSection role={user.role} />
+        </header>
+        {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav aria-label="Dashboard navigation" className="h-fit rounded-2xl border border-slate-800 bg-slate-900 p-3 lg:sticky lg:top-5">
+            <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Workspace</p>
+            <div className="flex gap-2 overflow-x-auto lg:flex-col">
+              {[
+                ["overview", "Overview"],
+                ["incidents", "Incidents"],
+                ["teams", "Teams"],
+                ...(user.role === "admin" ? [["users", "Users"]] : [])
+              ].map(([id, label]) => (
+                <a
+                  className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-cyan-300"
+                  href={`#${id}`}
+                  key={id}
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </nav>
+
+          <div className="min-w-0">
+            <div id="overview" className="scroll-mt-5">
+              <DashboardStats role={user.role} />
+            </div>
+            <div id="incidents" className="scroll-mt-5">
+              <IncidentsSection role={user.role} />
+            </div>
+            <div id="teams" className="scroll-mt-5">
+              <TeamsSection role={user.role} />
+            </div>
+            {user.role === "admin" && (
+              <div id="users" className="scroll-mt-5">
+                <UsersSection role={user.role} />
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </main>
   );
