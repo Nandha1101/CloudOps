@@ -7,6 +7,9 @@ const envSchema = z.object({
   CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("1h"),
+  ADMIN_NAME: z.string().trim().min(1).optional(),
+  ADMIN_EMAIL: z.email().trim().toLowerCase().optional(),
+  ADMIN_PASSWORD: z.string().min(12).optional(),
   MONGODB_URI: z
     .string()
     .min(1, "MONGODB_URI is required")

@@ -20,5 +20,8 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
   if (!response.ok) {
     throw new Error(payload.message || "The request could not be completed");
   }
+  if (method !== "GET") {
+    window.dispatchEvent(new Event("cloudops:api-write"));
+  }
   return payload;
 }

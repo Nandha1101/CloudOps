@@ -344,6 +344,21 @@ test("production environment rejects placeholder JWT secrets", () => {
   assert.equal(parsed.NODE_ENV, "production");
 });
 
+test("admin seed environment values are retained by environment parsing", () => {
+  const parsed = parseEnvironment({
+    NODE_ENV: "development",
+    MONGODB_URI: "mongodb://127.0.0.1:27017/cloudops",
+    JWT_SECRET: randomBytes(32).toString("hex"),
+    ADMIN_NAME: "Initial Admin",
+    ADMIN_EMAIL: "ADMIN@example.com",
+    ADMIN_PASSWORD: "initial-admin-password"
+  });
+
+  assert.equal(parsed.ADMIN_NAME, "Initial Admin");
+  assert.equal(parsed.ADMIN_EMAIL, "admin@example.com");
+  assert.equal(parsed.ADMIN_PASSWORD, "initial-admin-password");
+});
+
 test("admins create and update teams while responders only see their own", async () => {
   const adminToken = await tokenFor(admin.id);
   const responderToken = await tokenFor(responder.id);
@@ -728,4 +743,68 @@ test("incident comments enforce access and record chronological comment and acti
   assert.ok(activities.every((activity, index) =>
     index === 0 || new Date(activities[index - 1].createdAt) <= new Date(activity.createdAt)
   ));
+});
+
+test("dashboard statistics are scoped to responder assignments and global for admins", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const suffix = randomBytes(4).toString("hex");
+  const statsResponder = await User.create({
+    name: "Statistics responder",
+    email: `stats-responder-${suffix}@example.com`,
+    password: "stats-password-123",
+    role: "responder"
+  });
+  const responderToken = await tokenFor(statsResponder.id);
+  const adminBaselineResponse = await request(app)
+    .get("/api/dashboard/stats")
+    .set("Authorization", `Bearer ${adminToken}`);
+  const adminBaseline = adminBaselineResponse.body.data.stats;
+
+  await Incident.create({
+    title: `Responder visible ${suffix}`,
+    description: "Assigned incident",
+    priority: "critical",
+    status: "acknowledged",
+    reporter: admin.id,
+    assignedResponder: statsResponder.id
+  });
+  await Incident.create({
+    title: `Private incident ${suffix}`,
+    description: "Not assigned to responder",
+    priority: "high",
+    status: "open",
+    reporter: admin.id
+  });
+
+  const responderStatsResponse = await request(app)
+    .get("/api/dashboard/stats")
+    .set("Authorization", `Bearer ${responderToken}`);
+  assert.equal(responderStatsResponse.status, 200);
+  assert.deepEqual(responderStatsResponse.body.data.stats.incidents, {
+    total: 1,
+    byStatus: {
+      open: 0,
+      acknowledged: 1,
+      in_progress: 0,
+      resolved: 0,
+      closed: 0
+    },
+    byPriority: { critical: 1, high: 0 }
+  });
+  assert.equal("users" in responderStatsResponse.body.data.stats, false);
+
+  const adminStatsResponse = await request(app)
+    .get("/api/dashboard/stats")
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(adminStatsResponse.status, 200);
+  assert.equal(
+    adminStatsResponse.body.data.stats.incidents.total,
+    adminBaseline.incidents.total + 2
+  );
+  assert.equal(
+    adminStatsResponse.body.data.stats.incidents.byPriority.high,
+    adminBaseline.incidents.byPriority.high + 1
+  );
+  assert.equal(typeof adminStatsResponse.body.data.stats.users, "number");
+  assert.equal(typeof adminStatsResponse.body.data.stats.teams, "number");
 });

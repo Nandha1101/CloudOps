@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import TeamsSection from "../teams/TeamsSection.jsx";
 import IncidentsSection from "../incidents/IncidentsSection.jsx";
+import DashboardStats from "./DashboardStats.jsx";
+import UsersSection from "../users/UsersSection.jsx";
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
@@ -24,9 +26,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-10 text-slate-100">
-      <div className="mx-auto w-full max-w-5xl">
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl shadow-slate-950/50">
+    <main className="min-h-screen bg-slate-950 px-4 py-6 text-slate-100 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-6xl">
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl shadow-slate-950/50 sm:p-8">
           <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">
             Incident Management
           </p>
@@ -47,8 +49,10 @@ export default function DashboardPage() {
             {isLoggingOut ? "Signing out..." : "Sign out"}
           </button>
         </section>
+        <DashboardStats role={user.role} />
         <TeamsSection role={user.role} />
         <IncidentsSection role={user.role} />
+        <UsersSection role={user.role} />
       </div>
     </main>
   );
