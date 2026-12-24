@@ -37,6 +37,10 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       select: false
+    },
+    teamIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Team" }],
+      default: []
     }
   },
   { timestamps: true }

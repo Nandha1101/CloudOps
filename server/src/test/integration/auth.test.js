@@ -10,6 +10,7 @@ import errorHandler from "../../middleware/errorHandler.js";
 let mongo;
 let app;
 let User;
+let Team;
 let mongoose;
 let jwt;
 let admin;
@@ -26,10 +27,11 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri("cloudops-auth-test");
 
-  [{ default: app }, { default: User }, { default: mongoose }, { default: jwt }, { default: env }, { default: connectDatabase }, { parseEnvironment }] =
+  [{ default: app }, { default: User }, { default: Team }, { default: mongoose }, { default: jwt }, { default: env }, { default: connectDatabase }, { parseEnvironment }] =
     await Promise.all([
       import("../../app.js"),
       import("../../modules/users/user.model.js"),
+      import("../../modules/teams/team.model.js"),
       import("mongoose"),
       import("jsonwebtoken"),
       import("../../config/env.js"),
@@ -39,6 +41,7 @@ before(async () => {
 
   await connectDatabase();
   await User.init();
+  await Team.init();
   admin = await User.create({
     name: "Test Admin",
     email: "admin@example.com",
@@ -60,6 +63,15 @@ after(async () => {
 
 async function login(email, password) {
   return request(app).post("/api/auth/login").send({ email, password });
+}
+
+async function tokenFor(userId) {
+  const user = await User.findById(userId).select("+tokenVersion");
+  return jwt.sign(
+    { sub: user.id, role: user.role, tokenVersion: user.tokenVersion },
+    env.JWT_SECRET,
+    { expiresIn: "1h", algorithm: "HS256" }
+  );
 }
 
 function getErrorResponse(error, nodeEnv) {
@@ -327,4 +339,124 @@ test("production environment rejects placeholder JWT secrets", () => {
     JWT_SECRET: "production-" + "x".repeat(48)
   });
   assert.equal(parsed.NODE_ENV, "production");
+});
+
+test("admins create and update teams while responders only see their own", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const responderToken = await tokenFor(responder.id);
+  const suffix = randomBytes(4).toString("hex");
+  const teamName = `On-call ${suffix}`;
+  const created = await request(app)
+    .post("/api/teams")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ name: teamName, description: "Primary responders" });
+
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.team.members.length, 0);
+  const teamId = created.body.data.team._id;
+
+  const duplicate = await request(app)
+    .post("/api/teams")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ name: teamName });
+  assert.equal(duplicate.status, 409);
+
+  const addMember = await request(app)
+    .post(`/api/teams/${teamId}/members`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ userId: responder.id });
+  assert.equal(addMember.status, 200);
+  assert.equal(addMember.body.data.team.members.length, 1);
+  assert.equal(addMember.body.data.team.members[0]._id, responder.id);
+
+  const storedResponder = await User.findById(responder.id);
+  assert.equal(storedResponder.teamIds.some((id) => id.toString() === teamId), true);
+
+  const visibleTeams = await request(app)
+    .get("/api/teams")
+    .set("Authorization", `Bearer ${responderToken}`);
+  assert.deepEqual(visibleTeams.body.data.teams.map((team) => team._id), [teamId]);
+
+  const forbiddenCreate = await request(app)
+    .post("/api/teams")
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ name: `Forbidden ${suffix}` });
+  const forbiddenChange = await request(app)
+    .patch(`/api/teams/${teamId}`)
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ description: "not allowed" });
+  assert.equal(forbiddenCreate.status, 403);
+  assert.equal(forbiddenChange.status, 403);
+
+  const updated = await request(app)
+    .patch(`/api/teams/${teamId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ description: "Updated responders" });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.team.description, "Updated responders");
+});
+
+test("team membership rejects invalid users, deduplicates members, and removes both references", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const suffix = randomBytes(4).toString("hex");
+  const teamResponse = await request(app)
+    .post("/api/teams")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ name: `Membership ${suffix}` });
+  const teamId = teamResponse.body.data.team._id;
+
+  const invalidTeamId = await request(app)
+    .patch("/api/teams/not-an-object-id")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ description: "invalid" });
+  assert.equal(invalidTeamId.status, 400);
+
+  const inactive = await User.create({
+    name: "Inactive responder",
+    email: `inactive-${suffix}@example.com`,
+    password: "inactive-password-123",
+    role: "responder",
+    isActive: false
+  });
+
+  for (const userId of [admin.id, inactive.id, new mongoose.Types.ObjectId().toString()]) {
+    const invalidMember = await request(app)
+      .post(`/api/teams/${teamId}/members`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ userId });
+    assert.equal(invalidMember.status, 400);
+  }
+
+  const invalidId = await request(app)
+    .post(`/api/teams/${teamId}/members`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ userId: "not-an-object-id" });
+  assert.equal(invalidId.status, 400);
+
+  await request(app)
+    .post(`/api/teams/${teamId}/members`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ userId: responder.id });
+  const duplicateAdd = await request(app)
+    .post(`/api/teams/${teamId}/members`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ userId: responder.id });
+  assert.equal(duplicateAdd.body.data.team.members.length, 1);
+
+  const removed = await request(app)
+    .delete(`/api/teams/${teamId}/members/${responder.id}`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.data.team.members.length, 0);
+  const storedResponder = await User.findById(responder.id);
+  assert.equal(storedResponder.teamIds.some((id) => id.toString() === teamId), false);
+
+  await request(app)
+    .patch(`/api/teams/${teamId}/status`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ isActive: false });
+  const deactivatedList = await request(app)
+    .get("/api/teams")
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(deactivatedList.body.data.teams.some((team) => team._id === teamId), true);
 });

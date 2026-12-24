@@ -1,4 +1,5 @@
 import AppError from "../../utils/AppError.js";
+import Team from "../teams/team.model.js";
 import User from "./user.model.js";
 
 const publicFields = "name email role isActive createdAt updatedAt";
@@ -29,9 +30,19 @@ export async function updateUserStatus(id, isActive, actorId) {
     throw new AppError(400, "You cannot deactivate your own account");
   }
 
+  if (!isActive) {
+    await Team.updateMany(
+      { members: id },
+      { $pull: { members: id } }
+    );
+  }
+
   const user = await User.findByIdAndUpdate(
     id,
-    { $set: { isActive }, $inc: { tokenVersion: 1 } },
+    {
+      $set: { isActive, ...(!isActive ? { teamIds: [] } : {}) },
+      $inc: { tokenVersion: 1 }
+    },
     { returnDocument: "after", runValidators: true, select: publicFields }
   );
   if (!user) {
