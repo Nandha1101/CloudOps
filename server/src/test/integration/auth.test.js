@@ -5,6 +5,7 @@ import express from "express";
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { createLoginRateLimit } from "../../middleware/loginRateLimit.js";
+import errorHandler from "../../middleware/errorHandler.js";
 
 let mongo;
 let app;
@@ -61,6 +62,40 @@ async function login(email, password) {
   return request(app).post("/api/auth/login").send({ email, password });
 }
 
+function getErrorResponse(error, nodeEnv) {
+  const previousNodeEnv = process.env.NODE_ENV;
+  if (nodeEnv === undefined) {
+    delete process.env.NODE_ENV;
+  } else {
+    process.env.NODE_ENV = nodeEnv;
+  }
+
+  let response;
+  const res = {
+    status(statusCode) {
+      response = { statusCode };
+      return this;
+    },
+    json(body) {
+      response.body = body;
+      return this;
+    }
+  };
+
+  try {
+    errorHandler(error, {}, res, (nextError) => {
+      throw nextError;
+    });
+  } finally {
+    if (previousNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = previousNodeEnv;
+    }
+  }
+  return response;
+}
+
 test("admin login succeeds and omits the password hash", async () => {
   const response = await login("ADMIN@example.com", "admin-password-123");
 
@@ -74,6 +109,51 @@ test("admin login succeeds and omits the password hash", async () => {
   assert.notEqual(storedAdmin.password, "admin-password-123");
 });
 
+test("500 error detail is exposed only in explicit development mode", () => {
+  const error = new Error("database credentials leaked internally");
+
+  assert.deepEqual(getErrorResponse(error, "development"), {
+    statusCode: 500,
+    body: { success: false, message: error.message }
+  });
+  assert.deepEqual(getErrorResponse(error, "production"), {
+    statusCode: 500,
+    body: { success: false, message: "Internal server error" }
+  });
+  assert.deepEqual(getErrorResponse(error, undefined), {
+    statusCode: 500,
+    body: { success: false, message: "Internal server error" }
+  });
+});
+
+test("safe client-facing 4xx messages are preserved in every environment", () => {
+  const error = Object.assign(new Error("Invalid email or password"), {
+    statusCode: 401
+  });
+
+  for (const nodeEnv of ["development", "production", undefined]) {
+    assert.deepEqual(getErrorResponse(error, nodeEnv), {
+      statusCode: 401,
+      body: { success: false, message: error.message }
+    });
+  }
+});
+
+test("MongoDB duplicate-key errors return a safe conflict response", () => {
+  const error = Object.assign(new Error('E11000 duplicate key: "secret@example.com"'), {
+    code: 11000,
+    keyValue: { email: "secret@example.com" }
+  });
+
+  assert.deepEqual(getErrorResponse(error, "production"), {
+    statusCode: 409,
+    body: {
+      success: false,
+      message: "A record with this value already exists"
+    }
+  });
+});
+
 test("incorrect credentials are rejected with a generic message", async () => {
   const response = await login("admin@example.com", "incorrect-password");
   assert.equal(response.status, 401);
@@ -82,6 +162,12 @@ test("incorrect credentials are rejected with a generic message", async () => {
   const unknownUser = await login("missing@example.com", "incorrect-password");
   assert.equal(unknownUser.status, 401);
   assert.equal(unknownUser.body.message, response.body.message);
+
+  await User.updateOne({ _id: responder.id }, { isActive: false });
+  const inactiveUser = await login("responder@example.com", "responder-password-123");
+  assert.equal(inactiveUser.status, response.status);
+  assert.equal(inactiveUser.body.message, response.body.message);
+  await User.updateOne({ _id: responder.id }, { isActive: true });
 });
 
 test("missing, invalid, and expired JWTs are rejected", async () => {
@@ -116,6 +202,7 @@ test("inactive accounts cannot log in or access protected routes", async () => {
 
   const loginResponse = await login("responder@example.com", "responder-password-123");
   assert.equal(loginResponse.status, 401);
+  assert.equal(loginResponse.body.message, "Invalid email or password");
 
   const protectedResponse = await request(app)
     .get("/api/auth/me")

@@ -2,8 +2,11 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
+  NODE_ENV: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("1h"),
   MONGODB_URI: z
     .string()
     .min(1, "MONGODB_URI is required")
@@ -13,12 +16,27 @@ const envSchema = z.object({
     )
 });
 
-const result = envSchema.safeParse(process.env);
+export function parseEnvironment(environment) {
+  const parsed = envSchema.parse(environment);
+  if (
+    parsed.NODE_ENV === "production" &&
+    parsed.JWT_SECRET ===
+      "replace-this-with-a-random-secret-of-32-characters-or-more"
+  ) {
+    throw new Error("JWT_SECRET must be replaced in production");
+  }
+  return parsed;
+}
 
-if (!result.success) {
+let env;
+try {
+  env = parseEnvironment(process.env);
+} catch (error) {
   console.error("Invalid server environment configuration:");
-  console.error(result.error.flatten().fieldErrors);
+  console.error(
+    error instanceof z.ZodError ? error.flatten().fieldErrors : error.message
+  );
   process.exit(1);
 }
 
-export default result.data;
+export default env;
