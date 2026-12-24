@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import Alert from "../../components/feedback/Alert.jsx";
+import Badge from "../../components/ui/Badge.jsx";
+import Button from "../../components/ui/Button.jsx";
+import { Input, Select } from "../../components/ui/FormControls.jsx";
+import { SectionCard, SectionHeader } from "../../components/ui/SectionCard.jsx";
 import { apiRequest } from "../../lib/api.js";
 
 export default function TeamsSection({ role }) {
@@ -8,6 +13,8 @@ export default function TeamsSection({ role }) {
   const [description, setDescription] = useState("");
   const [selectedUsers, setSelectedUsers] = useState({});
   const [edits, setEdits] = useState({});
+  const [savingTeamId, setSavingTeamId] = useState(null);
+  const [savedTeamId, setSavedTeamId] = useState(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -33,6 +40,16 @@ export default function TeamsSection({ role }) {
 
   useEffect(() => {
     loadTeams();
+    if (role !== "admin") return undefined;
+
+    function handleApiWrite() {
+      loadTeams();
+    }
+
+    window.addEventListener("cloudops:api-write", handleApiWrite);
+    return () => {
+      window.removeEventListener("cloudops:api-write", handleApiWrite);
+    };
   }, [role]);
 
   async function perform(action) {
@@ -58,46 +75,44 @@ export default function TeamsSection({ role }) {
   }
 
   return (
-    <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            Workspace
+    <SectionCard>
+      <SectionHeader
+        action={
+          <p className="text-sm text-slate-400">
+            {role === "admin" ? "Manage responder teams" : "Your assigned teams"}
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-white">Teams</h2>
-        </div>
-        <p className="text-sm text-slate-400">
-          {role === "admin" ? "Manage responder teams" : "Your assigned teams"}
-        </p>
-      </div>
+        }
+        eyebrow="Workspace"
+        title="Teams"
+      />
 
-      {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+      {error && <Alert className="mt-4">{error}</Alert>}
 
       {role === "admin" && (
         <form className="mt-5 grid gap-3 sm:grid-cols-[1fr_2fr_auto]" onSubmit={createTeam}>
-          <input
+          <Input
             aria-label="Team name"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-400"
             onChange={(event) => setName(event.target.value)}
             placeholder="Team name"
             required
+            surface="dark"
             value={name}
           />
-          <input
+          <Input
             aria-label="Team description"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-400"
             onChange={(event) => setDescription(event.target.value)}
             placeholder="Description (optional)"
+            surface="dark"
             value={description}
           />
-          <button className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400" type="submit">
+          <Button type="submit" variant="primary">
             Create team
-          </button>
+          </Button>
         </form>
       )}
 
       {isLoading ? (
-        <p className="mt-5 text-sm text-slate-400">Loading teams...</p>
+        <p className="mt-5 text-sm text-slate-400" role="status">Loading teams...</p>
       ) : teams.length === 0 ? (
         <p className="mt-5 text-sm text-slate-400">No teams to display.</p>
       ) : (
@@ -107,45 +122,74 @@ export default function TeamsSection({ role }) {
               name: team.name,
               description: team.description ?? ""
             };
-            const updateEdit = (field, value) =>
+            const updateEdit = (field, value) => {
+              if (savedTeamId === team._id) setSavedTeamId(null);
               setEdits((current) => ({
                 ...current,
                 [team._id]: { ...edit, [field]: value }
               }));
+            };
 
             return (
               <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-4" key={team._id}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {role === "admin" ? (
                       <form
-                        className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"
-                        onSubmit={(event) => {
+                        className="grid items-center gap-2 sm:grid-cols-[1fr_2fr_auto]"
+                        onSubmit={async (event) => {
                           event.preventDefault();
-                          perform(() =>
-                            apiRequest(`/teams/${team._id}`, {
+                          setSavingTeamId(team._id);
+                          setSavedTeamId(null);
+                          let saved = false;
+                          await perform(async () => {
+                            await apiRequest(`/teams/${team._id}`, {
                               method: "PATCH",
                               body: edit
-                            })
-                          );
+                            });
+                            saved = true;
+                          });
+                          setSavingTeamId(null);
+                          if (saved) {
+                            setEdits((current) => {
+                              const next = { ...current };
+                              delete next[team._id];
+                              return next;
+                            });
+                            setSavedTeamId(team._id);
+                          }
                         }}
                       >
-                        <input
+                        <Input
                           aria-label={`${team.name} name`}
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
                           onChange={(event) => updateEdit("name", event.target.value)}
                           required
+                          size="sm"
+                          surface="card"
                           value={edit.name}
                         />
-                        <input
+                        <Input
                           aria-label={`${team.name} description`}
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
                           onChange={(event) => updateEdit("description", event.target.value)}
+                          size="sm"
+                          surface="card"
                           value={edit.description}
                         />
-                        <button className="text-sm font-medium text-cyan-300 hover:text-cyan-200" type="submit">
-                          Save
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            disabled={savingTeamId === team._id}
+                            size="sm"
+                            type="submit"
+                            variant="outline-cyan"
+                          >
+                            {savingTeamId === team._id ? "Saving..." : "Save"}
+                          </Button>
+                          {savedTeamId === team._id && (
+                            <span className="text-xs font-medium text-emerald-300" role="status">
+                              Saved
+                            </span>
+                          )}
+                        </div>
                       </form>
                     ) : (
                       <>
@@ -153,39 +197,39 @@ export default function TeamsSection({ role }) {
                         <p className="mt-1 text-sm text-slate-400">{team.description || "No description"}</p>
                       </>
                     )}
-                    {!team.isActive && (
-                      <span className="mt-2 inline-block text-xs font-medium text-amber-300">Inactive</span>
-                    )}
                   </div>
-                  {role === "admin" && team.isActive && (
-                    <button
-                      className="text-sm text-rose-300 hover:text-rose-200"
+                  {role === "admin" && (
+                    <Button
                       onClick={() =>
                         perform(() =>
                           apiRequest(`/teams/${team._id}/status`, {
                             method: "PATCH",
-                            body: { isActive: false }
+                            body: { isActive: !team.isActive }
                           })
                         )
                       }
-                      type="button"
+                      size="sm"
+                      variant={team.isActive ? "danger" : "outline-cyan"}
                     >
-                      Deactivate
-                    </button>
+                      {team.isActive ? "Deactivate" : "Activate"}
+                    </Button>
                   )}
                 </div>
+                {!team.isActive && (
+                  <Badge className="mt-2" tone="amber">Inactive</Badge>
+                )}
 
                 <div className="mt-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Members</p>
                   {team.members.length ? (
                     <ul className="mt-2 flex flex-wrap gap-2">
                       {team.members.map((member) => (
-                        <li className="flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200" key={member._id}>
-                          {member.name}
+                        <li className="flex items-center gap-1.5 rounded-full bg-slate-800 py-1 pl-3 pr-1.5 text-sm text-slate-200" key={member._id}>
+                          <span>{member.name}</span>
                           {role === "admin" && team.isActive && (
                             <button
-                              aria-label={`Remove ${member.name}`}
-                              className="text-rose-300 hover:text-rose-200"
+                              aria-label={`Remove ${member.name} from ${team.name}`}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-rose-300 transition hover:bg-rose-500/15 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50"
                               onClick={() =>
                                 perform(() =>
                                   apiRequest(`/teams/${team._id}/members/${member._id}`, {
@@ -195,7 +239,7 @@ export default function TeamsSection({ role }) {
                               }
                               type="button"
                             >
-                              ×
+                              <span aria-hidden="true">×</span>
                             </button>
                           )}
                         </li>
@@ -222,15 +266,16 @@ export default function TeamsSection({ role }) {
                       }
                     }}
                   >
-                    <select
+                    <Select
                       aria-label={`Responder to add to ${team.name}`}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+                      className="w-auto min-w-44"
                       onChange={(event) =>
                         setSelectedUsers((current) => ({
                           ...current,
                           [team._id]: event.target.value
                         }))
                       }
+                      surface="card"
                       value={selectedUsers[team._id] ?? ""}
                     >
                       <option value="">Select responder</option>
@@ -239,10 +284,10 @@ export default function TeamsSection({ role }) {
                         .map((user) => (
                           <option key={user._id} value={user._id}>{user.name}</option>
                         ))}
-                    </select>
-                    <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:border-cyan-400" type="submit">
+                    </Select>
+                    <Button size="sm" type="submit" variant="secondary">
                       Add member
-                    </button>
+                    </Button>
                   </form>
                 )}
               </article>
@@ -250,6 +295,6 @@ export default function TeamsSection({ role }) {
           })}
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }

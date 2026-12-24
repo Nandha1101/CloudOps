@@ -754,6 +754,150 @@ test("incident comments enforce access and record chronological comment and acti
   assert.ok(activities.every((activity, index) =>
     index === 0 || new Date(activities[index - 1].createdAt) <= new Date(activity.createdAt)
   ));
+
+  const teamActivity = activities.find((activity) => activity.action === "team_assigned");
+  assert.equal(teamActivity.description, `Team assigned: ${team.name}`);
+  assert.equal(teamActivity.metadata.to, team.id);
+  assert.equal(teamActivity.metadata.toName, team.name);
+
+  const responderActivity = activities.find((activity) => activity.action === "responder_assigned");
+  assert.equal(responderActivity.description, `Responder assigned: ${assignedResponder.name}`);
+  assert.equal(responderActivity.metadata.to, assignedResponder.id);
+  assert.equal(responderActivity.metadata.toName, assignedResponder.name);
+});
+
+test("incident assignment activity records actual names across assignment, reassignment, and unassignment", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const suffix = randomBytes(4).toString("hex");
+  const responderOne = await User.create({
+    name: `Responder One ${suffix}`,
+    email: `resp-one-${suffix}@example.com`,
+    password: "responder-password-123",
+    role: "responder"
+  });
+  const responderTwo = await User.create({
+    name: `Responder Two ${suffix}`,
+    email: `resp-two-${suffix}@example.com`,
+    password: "responder-password-123",
+    role: "responder"
+  });
+  const teamOne = await Team.create({
+    name: `Team One ${suffix}`,
+    members: [responderOne.id]
+  });
+  const teamTwo = await Team.create({
+    name: `Team Two ${suffix}`,
+    members: [responderTwo.id]
+  });
+  await Promise.all([
+    User.updateOne({ _id: responderOne.id }, { $addToSet: { teamIds: teamOne.id } }),
+    User.updateOne({ _id: responderTwo.id }, { $addToSet: { teamIds: teamTwo.id } })
+  ]);
+
+  const created = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: `Assignment audit ${suffix}`,
+      description: "Verify assignment activity history"
+    });
+  assert.equal(created.status, 201);
+  const incidentId = created.body.data.incident._id;
+
+  const assigned = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      assignedTeam: teamOne.id,
+      assignedResponder: responderOne.id
+    });
+  assert.equal(assigned.status, 200);
+  assert.equal(assigned.body.data.incident.assignedTeam.name, teamOne.name);
+  assert.equal(assigned.body.data.incident.assignedResponder.name, responderOne.name);
+
+  const reassigned = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      assignedTeam: teamTwo.id,
+      assignedResponder: responderTwo.id
+    });
+  assert.equal(reassigned.status, 200);
+  assert.equal(reassigned.body.data.incident.assignedTeam.name, teamTwo.name);
+  assert.equal(reassigned.body.data.incident.assignedResponder.name, responderTwo.name);
+
+  const unassignedResponder = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ assignedResponder: null });
+  assert.equal(unassignedResponder.status, 200);
+  assert.equal(unassignedResponder.body.data.incident.assignedResponder, null);
+
+  const unassignedTeam = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ assignedTeam: null });
+  assert.equal(unassignedTeam.status, 200);
+  assert.equal(unassignedTeam.body.data.incident.assignedTeam, null);
+
+  // Rename teamOne after the fact to verify historical accuracy is preserved
+  await Team.updateOne({ _id: teamOne.id }, { $set: { name: `Renamed Team ${suffix}` } });
+
+  const details = await request(app)
+    .get(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(details.status, 200);
+
+  const activities = details.body.data.incident.activities;
+  const teamAssigned = activities.find((a) => a.action === "team_assigned");
+  const responderAssigned = activities.find((a) => a.action === "responder_assigned");
+  const teamReassigned = activities.find((a) => a.action === "team_reassigned");
+  const responderReassigned = activities.find((a) => a.action === "responder_reassigned");
+  const responderUnassigned = activities.find((a) => a.action === "responder_unassigned");
+  const teamUnassigned = activities.find((a) => a.action === "team_unassigned");
+
+  assert.equal(teamAssigned.description, `Team assigned: ${teamOne.name}`);
+  assert.deepEqual(teamAssigned.metadata, { from: null, to: teamOne.id, toName: teamOne.name });
+
+  assert.equal(responderAssigned.description, `Responder assigned: ${responderOne.name}`);
+  assert.deepEqual(responderAssigned.metadata, {
+    from: null,
+    to: responderOne.id,
+    toName: responderOne.name
+  });
+
+  assert.equal(teamReassigned.description, `Team reassigned from ${teamOne.name} to ${teamTwo.name}`);
+  assert.deepEqual(teamReassigned.metadata, {
+    from: teamOne.id,
+    to: teamTwo.id,
+    fromName: teamOne.name,
+    toName: teamTwo.name
+  });
+
+  assert.equal(
+    responderReassigned.description,
+    `Responder reassigned from ${responderOne.name} to ${responderTwo.name}`
+  );
+  assert.deepEqual(responderReassigned.metadata, {
+    from: responderOne.id,
+    to: responderTwo.id,
+    fromName: responderOne.name,
+    toName: responderTwo.name
+  });
+
+  assert.equal(responderUnassigned.description, `Responder unassigned: ${responderTwo.name}`);
+  assert.deepEqual(responderUnassigned.metadata, {
+    from: responderTwo.id,
+    to: null,
+    fromName: responderTwo.name
+  });
+
+  assert.equal(teamUnassigned.description, `Team unassigned: ${teamTwo.name}`);
+  assert.deepEqual(teamUnassigned.metadata, {
+    from: teamTwo.id,
+    to: null,
+    fromName: teamTwo.name
+  });
 });
 
 test("dashboard statistics are scoped to responder assignments and global for admins", async () => {

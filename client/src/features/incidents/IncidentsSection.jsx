@@ -1,22 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
+import Alert from "../../components/feedback/Alert.jsx";
+import Badge from "../../components/ui/Badge.jsx";
+import Button from "../../components/ui/Button.jsx";
+import { Input, Select, Textarea } from "../../components/ui/FormControls.jsx";
+import { SectionCard, SectionHeader } from "../../components/ui/SectionCard.jsx";
 import { apiRequest } from "../../lib/api.js";
 
 const priorities = ["low", "medium", "high", "critical"];
 const statuses = ["open", "acknowledged", "in_progress", "resolved", "closed"];
 
-const priorityClasses = {
-  low: "bg-slate-700 text-slate-200",
-  medium: "bg-sky-500/15 text-sky-300",
-  high: "bg-amber-500/15 text-amber-300",
-  critical: "bg-rose-500/15 text-rose-300"
+const priorityTones = {
+  low: "neutral",
+  medium: "sky",
+  high: "amber",
+  critical: "rose"
 };
 
-const statusClasses = {
-  open: "bg-slate-700 text-slate-200",
-  acknowledged: "bg-sky-500/15 text-sky-300",
-  in_progress: "bg-violet-500/15 text-violet-300",
-  resolved: "bg-emerald-500/15 text-emerald-300",
-  closed: "bg-slate-700 text-slate-400"
+const statusTones = {
+  open: "neutral",
+  acknowledged: "sky",
+  in_progress: "violet",
+  resolved: "emerald",
+  closed: "muted"
 };
 
 function formatLabel(value) {
@@ -98,6 +103,18 @@ export default function IncidentsSection({ role }) {
 
   useEffect(() => {
     refresh();
+    if (!isAdmin) return undefined;
+
+    function handleApiWrite() {
+      loadSupportingData().catch((requestError) => {
+        setError(requestError.message || "Unable to load teams and responders");
+      });
+    }
+
+    window.addEventListener("cloudops:api-write", handleApiWrite);
+    return () => {
+      window.removeEventListener("cloudops:api-write", handleApiWrite);
+    };
   }, [role]);
 
   async function perform(action) {
@@ -132,13 +149,18 @@ export default function IncidentsSection({ role }) {
   }
 
   function startEdit() {
+    const hasActiveTeam = Boolean(selectedIncident.assignedTeam?.isActive);
+    const hasActiveResponder =
+      hasActiveTeam && Boolean(selectedIncident.assignedResponder?.isActive);
     setForm({
       title: selectedIncident.title,
       description: selectedIncident.description,
       priority: selectedIncident.priority,
       status: selectedIncident.status,
-      assignedTeam: selectedIncident.assignedTeam?._id ?? "",
-      assignedResponder: selectedIncident.assignedResponder?._id ?? ""
+      assignedTeam: hasActiveTeam ? selectedIncident.assignedTeam._id : "",
+      assignedResponder: hasActiveResponder
+        ? selectedIncident.assignedResponder._id
+        : ""
     });
     setEditing(true);
   }
@@ -204,26 +226,20 @@ export default function IncidentsSection({ role }) {
   const incidentFormVisible = isAdmin && (!selectedIncident || editing);
 
   return (
-    <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            Operations
-          </p>
-          <h2 className="mt-2 text-2xl font-bold text-white">Incidents</h2>
-        </div>
-        {isAdmin && (
-          <button
-            className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
-            onClick={startCreate}
-            type="button"
-          >
-            New incident
-          </button>
-        )}
-      </div>
+    <SectionCard>
+      <SectionHeader
+        action={
+          isAdmin && (
+            <Button onClick={startCreate} variant="primary">
+              New incident
+            </Button>
+          )
+        }
+        eyebrow="Operations"
+        title="Incidents"
+      />
 
-      {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+      {error && <Alert className="mt-4">{error}</Alert>}
 
       <form
         className="mt-5 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
@@ -232,38 +248,38 @@ export default function IncidentsSection({ role }) {
           refresh();
         }}
       >
-        <input
+        <Input
           aria-label="Search incidents"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search title or description"
+          surface="dark"
           value={search}
         />
-        <select
+        <Select
           aria-label="Filter by status"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           onChange={(event) => setStatusFilter(event.target.value)}
+          surface="dark"
           value={statusFilter}
         >
           <option value="">All statuses</option>
           {statuses.map((status) => (
             <option key={status} value={status}>{formatLabel(status)}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Filter by priority"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           onChange={(event) => setPriorityFilter(event.target.value)}
+          surface="dark"
           value={priorityFilter}
         >
           <option value="">All priorities</option>
           {priorities.map((priority) => (
             <option key={priority} value={priority}>{priority}</option>
           ))}
-        </select>
-        <button className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:border-cyan-400" type="submit">
+        </Select>
+        <Button type="submit" variant="secondary">
           Filter
-        </button>
+        </Button>
       </form>
 
       {incidentFormVisible && (
@@ -271,90 +287,97 @@ export default function IncidentsSection({ role }) {
           <h3 className="font-semibold text-white">
             {editing ? "Edit incident" : "Create incident"}
           </h3>
-          <input
+          <Input
             aria-label="Incident title"
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
             maxLength={200}
             onChange={(event) => updateForm("title", event.target.value)}
             placeholder="Title"
             required
+            surface="card"
             value={form.title}
           />
-          <textarea
+          <Textarea
             aria-label="Incident description"
-            className="min-h-24 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+            className="min-h-24"
             maxLength={5000}
             onChange={(event) => updateForm("description", event.target.value)}
             placeholder="Description"
             required
+            surface="card"
             value={form.description}
           />
           <div className="grid gap-3 sm:grid-cols-3">
-            <select
+            <Select
               aria-label="Incident priority"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
               onChange={(event) => updateForm("priority", event.target.value)}
+              surface="card"
               value={form.priority}
             >
               {priorities.map((priority) => (
                 <option key={priority} value={priority}>{priority}</option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Assigned team"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
               onChange={(event) => updateForm("assignedTeam", event.target.value)}
+              surface="card"
               value={form.assignedTeam}
             >
               <option value="">No team assigned</option>
               {teams.map((team) => (
                 <option key={team._id} value={team._id}>{team.name}</option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Assigned responder"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100 disabled:opacity-50"
               disabled={!form.assignedTeam}
               onChange={(event) => updateForm("assignedResponder", event.target.value)}
+              surface="card"
               value={form.assignedResponder}
             >
               <option value="">No responder assigned</option>
               {eligibleResponders.map((responder) => (
                 <option key={responder._id} value={responder._id}>{responder.name}</option>
               ))}
-            </select>
+            </Select>
           </div>
           {editing && (
             <label className="block text-sm text-slate-300">
               Status
-              <select
-                className="mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+              <Select
+                className="mt-2"
                 onChange={(event) => updateForm("status", event.target.value)}
+                surface="card"
                 value={form.status}
               >
                 {statuses.map((status) => (
                   <option key={status} value={status}>{formatLabel(status)}</option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <div className="flex gap-2">
-            <button className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400" type="submit">
+            <Button type="submit" variant="primary">
               {editing ? "Save changes" : "Create"}
-            </button>
-            <button
-              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200"
-              onClick={() => setEditing(false)}
-              type="button"
+            </Button>
+            <Button
+              onClick={() => {
+                if (editing) {
+                  setEditing(false);
+                } else {
+                  setForm(emptyForm());
+                }
+              }}
+              variant="secondary"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       )}
 
       {isLoading ? (
-        <p className="mt-5 text-sm text-slate-400">Loading incidents...</p>
+        <p className="mt-5 text-sm text-slate-400" role="status">Loading incidents...</p>
       ) : (
         <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
           <div className="overflow-hidden rounded-xl border border-slate-800">
@@ -370,9 +393,9 @@ export default function IncidentsSection({ role }) {
                       type="button"
                     >
                       <span className="block font-semibold text-white">{incident.title}</span>
-                      <span className="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span className={`rounded-full px-2 py-1 capitalize ${priorityClasses[incident.priority]}`}>{incident.priority}</span>
-                        <span className={`rounded-full px-2 py-1 capitalize ${statusClasses[incident.status]}`}>{formatLabel(incident.status)}</span>
+                      <span className="mt-2 flex flex-wrap gap-2">
+                        <Badge className="capitalize" tone={priorityTones[incident.priority]}>{incident.priority}</Badge>
+                        <Badge className="capitalize" tone={statusTones[incident.status]}>{formatLabel(incident.status)}</Badge>
                       </span>
                       <span className="mt-2 block text-xs text-slate-500">
                         Updated {new Date(incident.updatedAt).toLocaleString()}
@@ -389,15 +412,15 @@ export default function IncidentsSection({ role }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-semibold text-white">{selectedIncident.title}</h3>
-                  <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                    <span className={`rounded-full px-2 py-1 capitalize ${priorityClasses[selectedIncident.priority]}`}>{selectedIncident.priority}</span>
-                    <span className={`rounded-full px-2 py-1 capitalize ${statusClasses[selectedIncident.status]}`}>{formatLabel(selectedIncident.status)}</span>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Badge className="capitalize" tone={priorityTones[selectedIncident.priority]}>{selectedIncident.priority}</Badge>
+                    <Badge className="capitalize" tone={statusTones[selectedIncident.status]}>{formatLabel(selectedIncident.status)}</Badge>
                   </div>
                 </div>
                 {isAdmin && (
-                  <button className="text-sm text-cyan-300 hover:text-cyan-200" onClick={startEdit} type="button">
+                  <Button className="px-0 py-0" onClick={startEdit} size="sm" variant="ghost">
                     Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-300">{selectedIncident.description}</p>
@@ -422,15 +445,16 @@ export default function IncidentsSection({ role }) {
               {!isAdmin && (
                 <label className="mt-5 block text-sm text-slate-300">
                   Update status
-                  <select
-                    className="mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+                  <Select
+                    className="mt-2"
                     onChange={(event) => saveStatus(event.target.value)}
+                    surface="card"
                     value={selectedIncident.status}
                   >
                     {statuses.map((status) => (
                       <option key={status} value={status}>{formatLabel(status)}</option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               )}
               <section className="mt-6 border-t border-slate-800 pt-5">
@@ -472,27 +496,25 @@ export default function IncidentsSection({ role }) {
                   <p className="mt-2 text-sm text-slate-500">No comments yet.</p>
                 )}
                 <form className="mt-4 space-y-2" onSubmit={addComment}>
-                  <textarea
+                  <Textarea
                     aria-label="Add incident comment"
-                    className="min-h-20 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+                    className="min-h-20"
                     maxLength={5000}
                     onChange={(event) => setCommentText(event.target.value)}
                     placeholder="Write a comment..."
                     required
+                    surface="card"
                     value={commentText}
                   />
-                  <button
-                    className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:border-cyan-400"
-                    type="submit"
-                  >
+                  <Button size="sm" type="submit" variant="secondary">
                     Add comment
-                  </button>
+                  </Button>
                 </form>
               </section>
             </article>
           )}
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }

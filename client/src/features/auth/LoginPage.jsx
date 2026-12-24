@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
+import Alert from "../../components/feedback/Alert.jsx";
+import Button from "../../components/ui/Button.jsx";
+import { Input } from "../../components/ui/FormControls.jsx";
 import { useAuth } from "./AuthContext.jsx";
 
 export default function LoginPage() {
@@ -37,40 +40,42 @@ export default function LoginPage() {
         <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
           <label className="block text-sm font-medium text-slate-200">
             Email
-            <input
+            <Input
               autoComplete="username"
-              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-slate-100 outline-none focus:border-cyan-400"
+              className="mt-2"
               name="email"
               onChange={(event) => setEmail(event.target.value)}
               required
+              size="lg"
+              surface="dark"
               type="email"
               value={email}
             />
           </label>
           <label className="block text-sm font-medium text-slate-200">
             Password
-            <input
+            <Input
               autoComplete="current-password"
-              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-slate-100 outline-none focus:border-cyan-400"
+              className="mt-2"
               name="password"
               onChange={(event) => setPassword(event.target.value)}
               required
+              size="lg"
+              surface="dark"
               type="password"
               value={password}
             />
           </label>
-          {error && (
-            <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300" role="alert">
-              {error}
-            </p>
-          )}
-          <button
-            className="w-full rounded-lg bg-cyan-500 px-4 py-2.5 font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-60"
+          {error && <Alert>{error}</Alert>}
+          <Button
+            className="w-full"
             disabled={isSubmitting}
+            size="lg"
             type="submit"
+            variant="primary"
           >
             {isSubmitting ? "Signing in..." : "Sign in"}
-          </button>
+          </Button>
         </form>
       </section>
     </main>

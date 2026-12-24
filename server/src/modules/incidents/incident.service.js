@@ -19,6 +19,7 @@ function incidentFilterFor(user, id) {
 
 async function validateAssignments({ assignedTeamId, assignedResponderId }) {
   let team = null;
+  let responder = null;
   if (assignedTeamId) {
     team = await Team.findOne({ _id: assignedTeamId, isActive: true });
     if (!team) throw new AppError(400, "Assigned team must be active");
@@ -28,7 +29,7 @@ async function validateAssignments({ assignedTeamId, assignedResponderId }) {
     if (!team) {
       throw new AppError(400, "An active team is required for responder assignment");
     }
-    const responder = await User.findOne({
+    responder = await User.findOne({
       _id: assignedResponderId,
       role: "responder",
       isActive: true,
@@ -38,12 +39,55 @@ async function validateAssignments({ assignedTeamId, assignedResponderId }) {
       throw new AppError(400, "Responder must be active and belong to the assigned team");
     }
   }
+  return { team, responder };
+}
+
+function buildAssignmentActivity({
+  incidentId,
+  actorId,
+  entityLabel,
+  actionPrefix,
+  fromId,
+  fromName,
+  toId,
+  toName
+}) {
+  const action = !fromId
+    ? `${actionPrefix}_assigned`
+    : !toId
+      ? `${actionPrefix}_unassigned`
+      : `${actionPrefix}_reassigned`;
+  const description = action === `${actionPrefix}_assigned`
+    ? `${entityLabel} assigned: ${toName}`
+    : action === `${actionPrefix}_unassigned`
+      ? `${entityLabel} unassigned: ${fromName}`
+      : `${entityLabel} reassigned from ${fromName} to ${toName}`;
+
+  const metadata = fromId === undefined
+    ? { to: toId, toName }
+    : {
+        from: fromId,
+        to: toId,
+        ...(fromName ? { fromName } : {}),
+        ...(toName ? { toName } : {})
+      };
+
+  return {
+    incident: incidentId,
+    actor: actorId,
+    action,
+    description,
+    metadata
+  };
 }
 
 export async function createIncident(input, reporterId) {
   const assignedTeamId = input.assignedTeam ?? null;
   const assignedResponderId = input.assignedResponder ?? null;
-  await validateAssignments({ assignedTeamId, assignedResponderId });
+  const { team, responder } = await validateAssignments({
+    assignedTeamId,
+    assignedResponderId
+  });
 
   const incidentId = new Incident()._id;
   const activities = [{
@@ -53,23 +97,29 @@ export async function createIncident(input, reporterId) {
     description: "Incident created",
     metadata: {}
   }];
-  if (assignedTeamId) {
-    activities.push({
-      incident: incidentId,
-      actor: reporterId,
-      action: "team_assigned",
-      description: "Team assigned",
-      metadata: { to: assignedTeamId }
-    });
+  if (team) {
+    activities.push(
+      buildAssignmentActivity({
+        incidentId,
+        actorId: reporterId,
+        entityLabel: "Team",
+        actionPrefix: "team",
+        toId: assignedTeamId,
+        toName: team.name
+      })
+    );
   }
-  if (assignedResponderId) {
-    activities.push({
-      incident: incidentId,
-      actor: reporterId,
-      action: "responder_assigned",
-      description: "Responder assigned",
-      metadata: { to: assignedResponderId }
-    });
+  if (responder) {
+    activities.push(
+      buildAssignmentActivity({
+        incidentId,
+        actorId: reporterId,
+        entityLabel: "Responder",
+        actionPrefix: "responder",
+        toId: assignedResponderId,
+        toName: responder.name
+      })
+    );
   }
   await Incident.create({
     _id: incidentId,
@@ -125,46 +175,53 @@ export async function updateIncident(user, id, changes) {
   const assignedResponderId = Object.hasOwn(changes, "assignedResponder")
     ? changes.assignedResponder
     : incident.assignedResponder?.toString() ?? null;
-  await validateAssignments({ assignedTeamId, assignedResponderId });
+  const { team, responder } = await validateAssignments({
+    assignedTeamId,
+    assignedResponderId
+  });
+
+  const teamChanged = Object.hasOwn(changes, "assignedTeam") &&
+    String(incident.assignedTeam ?? "") !== String(assignedTeamId ?? "");
+  const responderChanged = Object.hasOwn(changes, "assignedResponder") &&
+    String(incident.assignedResponder ?? "") !== String(assignedResponderId ?? "");
+
+  const [previousTeam, previousResponder] = await Promise.all([
+    teamChanged && incident.assignedTeam
+      ? Team.findById(incident.assignedTeam).select("name")
+      : null,
+    responderChanged && incident.assignedResponder
+      ? User.findById(incident.assignedResponder).select("name")
+      : null
+  ]);
 
   const activities = [];
-  if (Object.hasOwn(changes, "assignedTeam") &&
-      String(incident.assignedTeam ?? "") !== String(assignedTeamId ?? "")) {
-    const action = !incident.assignedTeam
-      ? "team_assigned"
-      : !assignedTeamId
-        ? "team_unassigned"
-        : "team_reassigned";
-    activities.push({
-      incident: incident._id,
-      actor: user._id,
-      action,
-      description: action === "team_assigned"
-        ? "Team assigned"
-        : action === "team_unassigned"
-          ? "Team unassigned"
-          : "Team reassigned",
-      metadata: { from: incident.assignedTeam, to: assignedTeamId }
-    });
+  if (teamChanged) {
+    activities.push(
+      buildAssignmentActivity({
+        incidentId: incident._id,
+        actorId: user._id,
+        entityLabel: "Team",
+        actionPrefix: "team",
+        fromId: incident.assignedTeam ?? null,
+        fromName: incident.assignedTeam ? (previousTeam?.name ?? "Unknown") : null,
+        toId: assignedTeamId,
+        toName: team?.name ?? null
+      })
+    );
   }
-  if (Object.hasOwn(changes, "assignedResponder") &&
-      String(incident.assignedResponder ?? "") !== String(assignedResponderId ?? "")) {
-    const action = !incident.assignedResponder
-      ? "responder_assigned"
-      : !assignedResponderId
-        ? "responder_unassigned"
-        : "responder_reassigned";
-    activities.push({
-      incident: incident._id,
-      actor: user._id,
-      action,
-      description: action === "responder_assigned"
-        ? "Responder assigned"
-        : action === "responder_unassigned"
-          ? "Responder unassigned"
-          : "Responder reassigned",
-      metadata: { from: incident.assignedResponder, to: assignedResponderId }
-    });
+  if (responderChanged) {
+    activities.push(
+      buildAssignmentActivity({
+        incidentId: incident._id,
+        actorId: user._id,
+        entityLabel: "Responder",
+        actionPrefix: "responder",
+        fromId: incident.assignedResponder ?? null,
+        fromName: incident.assignedResponder ? (previousResponder?.name ?? "Unknown") : null,
+        toId: assignedResponderId,
+        toName: responder?.name ?? null
+      })
+    );
   }
   if (Object.hasOwn(changes, "status") && changes.status !== incident.status) {
     activities.push({

@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import Alert from "../../components/feedback/Alert.jsx";
+import Badge from "../../components/ui/Badge.jsx";
+import Button from "../../components/ui/Button.jsx";
+import { Input } from "../../components/ui/FormControls.jsx";
+import { SectionCard, SectionHeader } from "../../components/ui/SectionCard.jsx";
 import { apiRequest } from "../../lib/api.js";
 
 const initialForm = { name: "", email: "", password: "" };
@@ -53,45 +58,42 @@ export default function UsersSection({ role }) {
   if (role !== "admin") return null;
 
   return (
-    <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-400">Administration</p>
-        <h2 className="mt-2 text-2xl font-bold text-white">Users</h2>
-      </div>
-      {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+    <SectionCard>
+      <SectionHeader eyebrow="Administration" title="Users" />
+      {error && <Alert className="mt-4">{error}</Alert>}
       <form className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={createResponder}>
-        <input
+        <Input
           aria-label="Responder name"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           maxLength={100}
           minLength={1}
           onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
           placeholder="Name"
           required
+          surface="dark"
           value={form.name}
         />
-        <input
+        <Input
           aria-label="Responder email"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
           placeholder="Email"
           required
+          surface="dark"
           type="email"
           value={form.email}
         />
-        <input
+        <Input
           aria-label="Temporary password"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
           minLength={12}
           onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
           placeholder="Temporary password (12+ chars)"
           required
+          surface="dark"
           type="password"
           value={form.password}
         />
-        <button className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400" type="submit">
+        <Button type="submit" variant="primary">
           Create responder
-        </button>
+        </Button>
       </form>
 
       {isLoading ? (
@@ -112,20 +114,24 @@ export default function UsersSection({ role }) {
             </thead>
             <tbody className="divide-y divide-slate-800">
               {users.map((user) => (
-                <tr key={user._id}>
+                <tr className="transition hover:bg-slate-800/40" key={user._id}>
                   <td className="px-4 py-3 text-slate-200">{user.name}</td>
                   <td className="px-4 py-3 text-slate-400">{user.email}</td>
                   <td className="px-4 py-3 capitalize text-slate-300">{user.role}</td>
-                  <td className="px-4 py-3 text-slate-300">{user.isActive ? "Active" : "Inactive"}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone={user.isActive ? "emerald" : "amber"}>
+                      {user.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </td>
                   <td className="px-4 py-3">
                     {user.role === "responder" && (
-                      <button
-                        className="text-cyan-300 hover:text-cyan-200"
+                      <Button
                         onClick={() => changeStatus(user)}
-                        type="button"
+                        size="sm"
+                        variant={user.isActive ? "danger" : "outline-cyan"}
                       >
                         {user.isActive ? "Deactivate" : "Activate"}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -134,6 +140,6 @@ export default function UsersSection({ role }) {
           </table>
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }

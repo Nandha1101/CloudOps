@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Alert from "../../components/feedback/Alert.jsx";
+import Button from "../../components/ui/Button.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import TeamsSection from "../teams/TeamsSection.jsx";
 import IncidentsSection from "../incidents/IncidentsSection.jsx";
@@ -11,6 +13,35 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [activeSection, setActiveSection] = useState("overview");
+
+  const navItems = [
+    ["overview", "Overview"],
+    ["incidents", "Incidents"],
+    ["teams", "Teams"],
+    ...(user.role === "admin" ? [["users", "Users"]] : [])
+  ];
+
+  useEffect(() => {
+    const ids = navItems.map(([id]) => id);
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!elements.length || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting);
+        if (visible) setActiveSection(visible.target.id);
+      },
+      { rootMargin: "-20% 0px -65% 0px" }
+    );
+
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [user.role]);
 
   async function handleLogout() {
     setError("");
@@ -37,35 +68,38 @@ export default function DashboardPage() {
               {" "}· <span className="capitalize">{user.role}</span>
             </p>
           </div>
-          <button
-            className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-cyan-400 hover:text-cyan-300 disabled:opacity-60"
+          <Button
             disabled={isLoggingOut}
             onClick={handleLogout}
-            type="button"
+            variant="secondary"
           >
             {isLoggingOut ? "Signing out..." : "Sign out"}
-          </button>
+          </Button>
         </header>
-        {error && <p className="mt-4 text-sm text-rose-300" role="alert">{error}</p>}
+        {error && <Alert className="mt-4">{error}</Alert>}
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
           <nav aria-label="Dashboard navigation" className="h-fit rounded-2xl border border-slate-800 bg-slate-900 p-3 lg:sticky lg:top-5">
             <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Workspace</p>
             <div className="flex gap-2 overflow-x-auto lg:flex-col">
-              {[
-                ["overview", "Overview"],
-                ["incidents", "Incidents"],
-                ["teams", "Teams"],
-                ...(user.role === "admin" ? [["users", "Users"]] : [])
-              ].map(([id, label]) => (
-                <a
-                  className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-cyan-300"
-                  href={`#${id}`}
-                  key={id}
-                >
-                  {label}
-                </a>
-              ))}
+              {navItems.map(([id, label]) => {
+                const isActive = activeSection === id;
+                return (
+                  <a
+                    aria-current={isActive ? "location" : undefined}
+                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      isActive
+                        ? "bg-slate-800 text-cyan-300"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-cyan-300"
+                    }`}
+                    href={`#${id}`}
+                    key={id}
+                    onClick={() => setActiveSection(id)}
+                  >
+                    {label}
+                  </a>
+                );
+              })}
             </div>
           </nav>
 

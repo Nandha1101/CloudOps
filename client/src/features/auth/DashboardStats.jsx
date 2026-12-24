@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import Alert from "../../components/feedback/Alert.jsx";
+import { SectionCard, SectionHeader } from "../../components/ui/SectionCard.jsx";
 import { apiRequest } from "../../lib/api.js";
 
 const statusLabels = {
@@ -18,7 +20,7 @@ function StatCard({ label, value, tone = "cyan" }) {
     violet: "text-violet-300"
   };
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <p className="text-xs font-medium text-slate-400">{label}</p>
       <p className={`mt-2 text-2xl font-bold ${toneClasses[tone]}`}>{value}</p>
     </div>
@@ -52,21 +54,18 @@ export default function DashboardStats({ role }) {
   }, []);
 
   return (
-    <section aria-label="Dashboard statistics" className="mt-6">
-      <div className="mb-3">
-        <h2 className="text-lg font-semibold text-white">At a glance</h2>
-        <p className="text-sm text-slate-400">
-          {role === "admin" ? "Organization-wide totals" : "Incidents assigned to you"}
-        </p>
-      </div>
+    <SectionCard aria-label="Dashboard statistics" className="mt-0">
+      <SectionHeader
+        eyebrow="Overview"
+        subtitle={role === "admin" ? "Organization-wide totals" : "Incidents assigned to you"}
+        title="At a glance"
+      />
       {error ? (
-        <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300" role="alert">
-          {error}
-        </p>
+        <Alert className="mt-4">{error}</Alert>
       ) : !stats ? (
-        <p className="text-sm text-slate-400" role="status">Loading dashboard statistics...</p>
+        <p className="mt-4 text-sm text-slate-400" role="status">Loading dashboard statistics...</p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label="Total incidents" value={stats.incidents.total} />
           {Object.entries(statusLabels).map(([key, label]) => (
             <StatCard key={key} label={label} value={stats.incidents.byStatus[key]} />
@@ -77,6 +76,6 @@ export default function DashboardStats({ role }) {
           {role === "admin" && <StatCard label="Users" value={stats.users} tone="emerald" />}
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
