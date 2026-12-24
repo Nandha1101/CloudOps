@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import TeamsSection from "../teams/TeamsSection.jsx";
+import IncidentsSection from "../incidents/IncidentsSection.jsx";
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
@@ -47,6 +48,7 @@ export default function DashboardPage() {
           </button>
         </section>
         <TeamsSection role={user.role} />
+        <IncidentsSection role={user.role} />
       </div>
     </main>
   );

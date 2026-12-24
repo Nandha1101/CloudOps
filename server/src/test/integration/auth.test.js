@@ -11,6 +11,7 @@ let mongo;
 let app;
 let User;
 let Team;
+let Incident;
 let mongoose;
 let jwt;
 let admin;
@@ -27,11 +28,12 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri("cloudops-auth-test");
 
-  [{ default: app }, { default: User }, { default: Team }, { default: mongoose }, { default: jwt }, { default: env }, { default: connectDatabase }, { parseEnvironment }] =
+  [{ default: app }, { default: User }, { default: Team }, { default: Incident }, { default: mongoose }, { default: jwt }, { default: env }, { default: connectDatabase }, { parseEnvironment }] =
     await Promise.all([
       import("../../app.js"),
       import("../../modules/users/user.model.js"),
       import("../../modules/teams/team.model.js"),
+      import("../../modules/incidents/incident.model.js"),
       import("mongoose"),
       import("jsonwebtoken"),
       import("../../config/env.js"),
@@ -42,6 +44,7 @@ before(async () => {
   await connectDatabase();
   await User.init();
   await Team.init();
+  await Incident.init();
   admin = await User.create({
     name: "Test Admin",
     email: "admin@example.com",
@@ -459,4 +462,270 @@ test("team membership rejects invalid users, deduplicates members, and removes b
     .get("/api/teams")
     .set("Authorization", `Bearer ${adminToken}`);
   assert.equal(deactivatedList.body.data.teams.some((team) => team._id === teamId), true);
+});
+
+test("admins create and manage incidents while responders see assigned incidents and update status", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const responderToken = await tokenFor(responder.id);
+  const suffix = randomBytes(4).toString("hex");
+  const teamResponse = await request(app)
+    .post("/api/teams")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ name: `Incident team ${suffix}` });
+  const teamId = teamResponse.body.data.team._id;
+  await request(app)
+    .post(`/api/teams/${teamId}/members`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ userId: responder.id });
+
+  const created = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: `API outage ${suffix}`,
+      description: "Requests are failing",
+      priority: "high",
+      assignedTeam: teamId,
+      assignedResponder: responder.id
+    });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.incident.status, "open");
+  assert.equal(created.body.data.incident.reporter._id, admin.id);
+  const incidentId = created.body.data.incident._id;
+
+  const unassigned = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: `Internal maintenance ${suffix}`,
+      description: "Scheduled maintenance work"
+    });
+  assert.equal(unassigned.status, 201);
+
+  const responderList = await request(app)
+    .get("/api/incidents")
+    .set("Authorization", `Bearer ${responderToken}`);
+  assert.deepEqual(
+    responderList.body.data.incidents.map((incident) => incident._id),
+    [incidentId]
+  );
+
+  const filtered = await request(app)
+    .get(`/api/incidents?search=API%20outage&priority=high&status=open&page=1&limit=1`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.body.data.pagination.total, 1);
+  assert.equal(filtered.body.data.incidents[0]._id, incidentId);
+
+  const details = await request(app)
+    .get(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${responderToken}`);
+  assert.equal(details.status, 200);
+
+  const statusChange = await request(app)
+    .patch(`/api/incidents/${incidentId}/status`)
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ status: "in_progress" });
+  assert.equal(statusChange.status, 200);
+  assert.equal(statusChange.body.data.incident.status, "in_progress");
+
+  const responderEdit = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ assignedTeam: null });
+  assert.equal(responderEdit.status, 403);
+
+  const adminEdit = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ title: `Database outage ${suffix}`, priority: "critical" });
+  assert.equal(adminEdit.status, 200);
+  assert.equal(adminEdit.body.data.incident.priority, "critical");
+
+  const adminList = await request(app)
+    .get(`/api/incidents?search=${encodeURIComponent(suffix)}`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  assert.equal(adminList.status, 200);
+  assert.equal(adminList.body.data.pagination.total, 2);
+});
+
+test("incident access and assignments reject unauthorized users and invalid input", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const suffix = randomBytes(4).toString("hex");
+  const outsider = await User.create({
+    name: "Incident outsider",
+    email: `incident-outsider-${suffix}@example.com`,
+    password: "outsider-password-123",
+    role: "responder"
+  });
+  const team = await Team.create({ name: `Assignment team ${suffix}` });
+
+  const noMembership = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: "Invalid assignment",
+      description: "Responder is not in this team",
+      assignedTeam: team.id,
+      assignedResponder: responder.id
+    });
+  assert.equal(noMembership.status, 400);
+
+  const inactiveResponder = await User.create({
+    name: "Inactive incident responder",
+    email: `inactive-incident-${suffix}@example.com`,
+    password: "inactive-password-123",
+    role: "responder",
+    isActive: false
+  });
+  await Team.updateOne({ _id: team.id }, { $addToSet: { members: inactiveResponder.id } });
+  await User.updateOne({ _id: inactiveResponder.id }, { $addToSet: { teamIds: team.id } });
+  const inactiveAssignment = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: "Inactive assignment",
+      description: "Inactive responders cannot be assigned",
+      assignedTeam: team.id,
+      assignedResponder: inactiveResponder.id
+    });
+  assert.equal(inactiveAssignment.status, 400);
+
+  const created = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: `Private incident ${suffix}`,
+      description: "Only the assigned responder can view it",
+      assignedTeam: team.id
+    });
+  assert.equal(created.status, 201);
+  const incidentId = created.body.data.incident._id;
+
+  const responderCreate = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${await tokenFor(responder.id)}`)
+    .send({ title: "Not allowed", description: "Responders cannot create incidents" });
+  assert.equal(responderCreate.status, 403);
+
+  const forbiddenDetails = await request(app)
+    .get(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${await tokenFor(outsider.id)}`);
+  const forbiddenStatus = await request(app)
+    .patch(`/api/incidents/${incidentId}/status`)
+    .set("Authorization", `Bearer ${await tokenFor(outsider.id)}`)
+    .send({ status: "resolved" });
+  assert.equal(forbiddenDetails.status, 404);
+  assert.equal(forbiddenStatus.status, 404);
+
+  const invalidId = await request(app)
+    .get("/api/incidents/not-an-object-id")
+    .set("Authorization", `Bearer ${adminToken}`);
+  const invalidStatus = await request(app)
+    .patch(`/api/incidents/${incidentId}/status`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ status: "invalid" });
+  assert.equal(invalidId.status, 400);
+  assert.equal(invalidStatus.status, 400);
+  assert.equal(await Incident.countDocuments({ title: "Invalid assignment" }), 0);
+});
+
+test("incident comments enforce access and record chronological comment and activity history", async () => {
+  const adminToken = await tokenFor(admin.id);
+  const suffix = randomBytes(4).toString("hex");
+  const assignedResponder = await User.create({
+    name: "Assigned incident responder",
+    email: `assigned-${suffix}@example.com`,
+    password: "assigned-password-123",
+    role: "responder"
+  });
+  const outsider = await User.create({
+    name: "Unassigned incident responder",
+    email: `unassigned-${suffix}@example.com`,
+    password: "unassigned-password-123",
+    role: "responder"
+  });
+  const team = await Team.create({ name: `Comments team ${suffix}` });
+  await Team.updateOne({ _id: team.id }, { $addToSet: { members: assignedResponder.id } });
+  await User.updateOne(
+    { _id: assignedResponder.id },
+    { $addToSet: { teamIds: team.id } }
+  );
+
+  const created = await request(app)
+    .post("/api/incidents")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      title: `Comments incident ${suffix}`,
+      description: "Track comments and events",
+      assignedTeam: team.id
+    });
+  assert.equal(created.status, 201);
+  const incidentId = created.body.data.incident._id;
+
+  const assignment = await request(app)
+    .patch(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ assignedResponder: assignedResponder.id });
+  assert.equal(assignment.status, 200);
+
+  const responderToken = await tokenFor(assignedResponder.id);
+  const firstComment = await request(app)
+    .post(`/api/incidents/${incidentId}/comments`)
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ content: "Investigating the affected service." });
+  assert.equal(firstComment.status, 201);
+  assert.equal(firstComment.body.data.incident.comments[0].author.name, assignedResponder.name);
+
+  const adminComment = await request(app)
+    .post(`/api/incidents/${incidentId}/comments`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ content: "The service owner has been notified." });
+  assert.equal(adminComment.status, 201);
+
+  const emptyComment = await request(app)
+    .post(`/api/incidents/${incidentId}/comments`)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({ content: "   " });
+  assert.equal(emptyComment.status, 400);
+
+  const outsiderToken = await tokenFor(outsider.id);
+  const unauthorizedComment = await request(app)
+    .post(`/api/incidents/${incidentId}/comments`)
+    .set("Authorization", `Bearer ${outsiderToken}`)
+    .send({ content: "This must not be visible." });
+  const unauthorizedRead = await request(app)
+    .get(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${outsiderToken}`);
+  assert.equal(unauthorizedComment.status, 404);
+  assert.equal(unauthorizedRead.status, 404);
+
+  const changedStatus = await request(app)
+    .patch(`/api/incidents/${incidentId}/status`)
+    .set("Authorization", `Bearer ${responderToken}`)
+    .send({ status: "acknowledged" });
+  assert.equal(changedStatus.status, 200);
+
+  const details = await request(app)
+    .get(`/api/incidents/${incidentId}`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  const { comments, activities } = details.body.data.incident;
+  assert.equal(comments.length, 2);
+  assert.equal(comments[0].content, "Investigating the affected service.");
+  assert.equal(comments[1].content, "The service owner has been notified.");
+  assert.ok(new Date(comments[0].createdAt) <= new Date(comments[1].createdAt));
+  assert.ok(comments.every((comment) => comment.author?.name && comment.createdAt));
+
+  const actions = activities.map((activity) => activity.action);
+  assert.ok(actions.includes("incident_created"));
+  assert.ok(actions.includes("team_assigned"));
+  assert.ok(actions.includes("responder_assigned"));
+  assert.ok(actions.includes("status_changed"));
+  assert.equal(actions.filter((action) => action === "comment_added").length, 2);
+  assert.ok(activities.every((activity) =>
+    activity.incident === incidentId && activity.actor?.name && activity.createdAt
+  ));
+  assert.ok(activities.every((activity, index) =>
+    index === 0 || new Date(activities[index - 1].createdAt) <= new Date(activity.createdAt)
+  ));
 });
