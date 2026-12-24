@@ -1,5 +1,7 @@
 # CloudOps — Incident Management Platform
 
+**Repository:** https://github.com/Nandha1101/CloudOps
+
 CloudOps is a full-stack MERN (MongoDB, Express, React, Node.js) incident management platform for reporting, assigning, tracking, and discussing operational incidents. It provides dedicated **Admin** and **Responder** workflows backed by server-enforced authentication, role-based access control (RBAC), Zod request validation, and an embedded activity audit trail.
 
 ---
@@ -196,7 +198,7 @@ All routes are prefixed with `/api`. Protected routes require `Authorization: Be
 
 | Area | Method & Route | Access | Notes |
 | --- | --- | --- | --- |
-| Health | `GET /health` | Public | Returns service health status |
+| Health | `GET /api/health` | Public | Returns service health status |
 | Auth | `POST /auth/login` | Public (Rate-limited) | Returns `{ token, user }` |
 | Auth | `GET /auth/me` | Authenticated | Returns current user |
 | Auth | `POST /auth/logout` | Authenticated | Increments `tokenVersion` |
@@ -432,7 +434,8 @@ Genuine screenshots captured from the running CloudOps application are stored in
 
 ## Development Workflow & Repository
 
-- Active development branch: `code0/initialize-cloudops-mvp-foundation`
+- Default branch: `main`
+- Development branch: `code0/initialize-cloudops-mvp-foundation`
 - Feature work was developed incrementally across foundation, authentication, team management, incident/audit workflows, dashboard integration, bug fixes, and UI design-system standardization.
 
 ---
